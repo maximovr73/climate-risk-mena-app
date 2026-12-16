@@ -18,6 +18,7 @@ ok('Theil-Sen recovers slope',Math.abs(C.sen([2,4,6,8,10],[1,2,3,4,5]).slope-2)<
 ok('Mann-Kendall: trend vs flat',C.mk([1,2,3,4,5,6,7,8,9,10]).p<.001&&C.mk([5,5,5,5,5,5,5,5]).p>.9);
 ok('CMIP rates need enough years',(()=>{try{C.cmipRates([{y:2000,t:[1]}]);return false}catch{return true}})());
 ok('GPS: decimal, DMS and junk',String(C.parseCoords('25.6, 51.4'))=='25.6,51.4'&&Math.abs(C.parseCoords('25°41\'06"N 51°29\'06"E')[1]-51.485)<.001&&C.parseCoords('x')===null&&C.parseCoords('95, 10')===null);
+ok('27 crops with sane parameters',Object.values(C.CROPS).length>=25&&Object.values(C.CROPS).every(v=>v[2]>=30&&v[2]<=50&&v[3]>0&&v[3]<.4&&v[4]>0&&C.CROPG[v[5]]));
 const L1=C.lapse([1000],[400,400,400,400]),L2=C.lapse([410],[400,400,400,400]),L3=C.lapse([3000],[0,0,0,0]);
 ok('lapse: +600 m gives −3.9 °C',L1&&Math.abs(L1.dT+3.9)<.01);ok('lapse: gap under 30 m gives no adjustment',L2&&L2.dT===0);ok('lapse: capped at ±4 °C',L3&&L3.dT===-4);ok('lapse: missing data gives null',C.lapse(null,[1,2,3,4])===null);
 ok('POWER shift moves temperatures',(()=>{const j={properties:{parameter:{T2M_MAX:{},T2M_MIN:{},PRECTOTCORR:{}}}};for(let d=0;d<366;d++){const k='2020'+String(Math.floor(d/31)+1).padStart(2,'0')+String(d%31+1).padStart(2,'0');j.properties.parameter.T2M_MAX[k]=40;j.properties.parameter.T2M_MIN[k]=25;j.properties.parameter.PRECTOTCORR[k]=0}const a=C.parsePower(j,25,0).years[0].t[0],b=C.parsePower(j,25,-4).years[0].t[0];return a===40&&b===36})());
@@ -57,7 +58,13 @@ const happy=u=>/power\.larc/.test(u)?{json:power()}:/elevation/.test(u)?{json:{e
   ok('Resolution critic reports the height adjustment',/adjusted by -3\.9 °C for the plot being 600 m higher/.test($('qa').textContent));
   ok('CMIP6 projection used and compared',/CMIP6 rate/.test($('qa').textContent));
   ok('chart is drawn',/<svg/.test($('out').innerHTML));
-  ok('API calls: POWER first, 1981 start',/power\.larc[^]*start=19810101/.test(calls[0]));
+
+  const rp=w.eval('reportHtml()');ok('report: all sections, AAL, NGFS and IFRS S2 named, no raw undefined',/AAL/.test(rp)&&/NGFS/.test(rp)&&/IFRS S2/.test(rp)&&/1-in-10/.test(rp)&&/PCAF/.test(rp)&&!/undefined|NaN/.test(rp)&&(rp.match(/<h2>/g)||[]).length===9);
+  ok('report states what is not calculated',/Not calculated/.test(rp)&&/not been validated/.test(rp));
+  ok('report has four time horizons',(rp.match(/ yr \(20\d\d\)/g)||[]).length===4);
+  ok('years go up to 10 and not beyond',[...$('hz').options].map(o=>+o.value).join()==='1,2,3,4,5,6,7,8,9,10');
+  ok('crop list is long and grouped',$('crop').options.length>=25&&$('crop').querySelectorAll('optgroup').length===4);
+  ok('report button exists',!!w.document.getElementById('rep'));  ok('API calls: POWER first, 1981 start',/power\.larc[^]*start=19810101/.test(calls[0]));
   ok('API calls are sequential for Open-Meteo',calls.filter(c=>/archive-api|climate-api/.test(c)).length===2);
   $('q').value='25°41\'06"N 51°29\'06"E';$('find').click();await wait(50);ok('DMS search selects a plot',/Selected/.test($('msg').textContent));
   $('q').value='Doha';$('find').click();await wait(100);ok('place search lists hits',w.document.querySelectorAll('.hit').length===2);
