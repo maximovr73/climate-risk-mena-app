@@ -54,6 +54,8 @@ const happy=u=>/power\.larc/.test(u)?{json:power()}:/elevation/.test(u)?{json:{e
   $('q').value='DEMO-QA-001';$('find').click();await wait(50);$('run').click();await wait(900);
   const out=$('out').textContent;ok('real-data flow: result shown',/Adjusted revenue/.test(out)&&!/Demo data/.test(out));
   $('addpf').click();$('addpf').click();ok('UI portfolio: two plots summed, worst year shown',!$('pf').hidden&&/Worst year|Худший год/.test($('pf').textContent)&&/2 (plots|уч\.)/.test($('pf').textContent));$('pfclr').click();ok('UI portfolio: clear hides it',$('pf').hidden);
+  {const gj={features:[{properties:{cadastral_number:'IMP-1',name:'A'},geometry:{type:'Polygon',coordinates:[[[51.40,25.60],[51.41,25.60],[51.41,25.61],[51.40,25.61],[51.40,25.60]]]}},{properties:{cadastral_number:'IMP-2',name:'B'},geometry:{type:'Polygon',coordinates:[[[51.50,25.70],[51.51,25.70],[51.51,25.71],[51.50,25.71],[51.50,25.70]]]}}]};
+  await $('file').onchange({target:{files:[{text:async()=>JSON.stringify(gj)}]}});ok('import shows batch button',!$('pfimp').hidden);$('pfimp').click();await wait(2500);ok('batch: imported plots land in portfolio',!$('pf').hidden&&/IMP-1/.test($('pf').textContent)&&/IMP-2/.test($('pf').textContent));$('pfclr').click()}
   ok('sources: POWER shown by critics',/NASA POWER daily data, 45 years/.test($('qa').textContent));
   await wait(800);ok('ERA5 check passes and history grows to 51 years',/ERA5 (agrees|is )/.test($('qa').textContent)&&/51 years of history/.test($('qa').textContent));
   ok('Resolution critic reports the height adjustment',/adjusted by -3\.9 °C for the plot being 600 m higher/.test($('qa').textContent));

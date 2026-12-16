@@ -6,7 +6,7 @@
 <p class="m" data-en="No open national cadastre API exists for the whole region. Paste the address of an ArcGIS layer your country publishes, or import your own parcels." data-ru="Единой открытой кадастровой базы по региону нет. Вставьте адрес слоя ArcGIS вашей страны или загрузите свои участки."></p>
 <div class="row"><label><span data-en="Ready-made cadastre" data-ru="Готовый кадастр"></span><select id="cadpre"><option value="">—</option><option value="za-wc" data-en="South Africa — Western Cape (farms and farm portions, number like RE/183)" data-ru="ЮАР — Западный Кейп (фермы и их части, номер вида RE/183)"></option></select></label></div>
 <div class="row"><label><span data-en="Cadastre layer address (…/FeatureServer/0)" data-ru="Адрес кадастрового слоя (…/FeatureServer/0)"></span><input id="cadurl" type="url" placeholder="https://…/FeatureServer/0"></label><label><span data-en="Field with the plot number" data-ru="Поле с номером участка"></span><input id="cadfld" placeholder="PARCEL_NO"></label><button id="cadsave" data-en="Save" data-ru="Сохранить"></button></div>
-<div class="row"><label><span data-en="Import parcel registry (GeoJSON)" data-ru="Загрузить реестр участков (GeoJSON)"></span><input type="file" id="file" accept=".json,.geojson"></label></div></details></section>
+<div class="row"><label><span data-en="Import parcel registry (GeoJSON)" data-ru="Загрузить реестр участков (GeoJSON)"></span><input type="file" id="file" accept=".json,.geojson"></label><button id="pfimp" hidden></button></div></details></section>
 <section class="mapbox"><div id="map"></div></section>
 </div><div class="col R">
 <section class="inp"><div class="ig">
