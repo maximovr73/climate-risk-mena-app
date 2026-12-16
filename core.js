@@ -18,9 +18,9 @@ function ra(lat,doy){const f=lat*Math.PI/180,dr=1+.033*Math.cos(2*Math.PI/365*do
 function harg(tx,tn,lat,doy){return Math.max(0,.0023*ra(lat,doy)*((tx+tn)/2+17.8)*Math.sqrt(Math.max(tx-tn,0)))}
 const doyOf=(y,m,d)=>Math.round((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/864e5);
 function parsePower(j,lat,dT){dT=dT||0;const P=j&&j.properties&&j.properties.parameter;if(!P||!P.T2M_MAX)throw new Error('NASA POWER: unexpected response');
-const Y={};let tot=0,miss=0;for(const d in P.T2M_MAX){tot++;const tx0=P.T2M_MAX[d],tn0=P.T2M_MIN[d],pr=P.PRECTOTCORR[d];if(![tx0,tn0,pr].every(v=>typeof v==='number'&&v>-990)){miss++;continue}const tx=tx0+dT,tn=tn0+dT;
-const y=+d.slice(0,4),v=Y[y]||(Y[y]={y,t:[],et:0,rain:0});v.t.push(tx);v.et+=harg(tx,tn,lat,doyOf(y,+d.slice(4,6),+d.slice(6,8)));v.rain+=pr}
-const years=Object.values(Y).filter(v=>v.t.length>=330).sort((a,b)=>a.y-b.y);if(!years.length)throw new Error('NASA POWER: no complete years');return{years,missing:tot?miss/tot:1}}
+const Y={},SR={};let tot=0,miss=0;for(const d in P.T2M_MAX){tot++;const tx0=P.T2M_MAX[d],tn0=P.T2M_MIN[d],pr=P.PRECTOTCORR[d];if(![tx0,tn0,pr].every(v=>typeof v==='number'&&v>-990)){miss++;continue}const tx=tx0+dT,tn=tn0+dT;
+const y=+d.slice(0,4),v=Y[y]||(Y[y]={y,t:[],et:0,rain:0});v.t.push(tx);v.et+=harg(tx,tn,lat,doyOf(y,+d.slice(4,6),+d.slice(6,8)));v.rain+=pr;const mo=+d.slice(4,6);if(mo>=10||mo<=3){const sy=mo>=10?y+1:y;SR[sy]=(SR[sy]||0)+pr}}
+const years=Object.values(Y).filter(v=>v.t.length>=330).sort((a,b)=>a.y-b.y);years.forEach(v=>{v.sr=v.y>1981&&SR[v.y]!=null?SR[v.y]:null});if(!years.length)throw new Error('NASA POWER: no complete years');return{years,missing:tot?miss/tot:1}}
 // height correction: plot vs mean height of the ~50 km grid cell (standard lapse 6.5 °C/km), only if the gap is 30 m or more, capped at ±4 °C
 function lapse(plot,cell){if(!plot||!cell||plot.length<1||cell.length<4)return null;const p=mean(plot),m=mean(cell),dz=p-m;if(!isFinite(dz))return null;const dT=Math.abs(dz)>=30?Math.max(-4,Math.min(4,-.0065*dz)):0;return{plot:p,cell:m,dz,dT}}
 // Open-Meteo daily arrays -> [{y,t[]}] (complete years only)
@@ -42,16 +42,16 @@ const ser=(d.ext||[]).map(e=>({y:e.y,h:e.t.filter(v=>v+(d.extBias||0)>=c[2]).len
 const xs=ser.map(s=>s.y),ys=ser.map(s=>s.h),f=sen(ys,xs),m=mk(ys),level=yr=>Math.max(0,f.icpt+f.slope*yr);
 const et=mean(d.years.map(y=>y.et)),rain=mean(d.years.map(y=>y.rain)),hasE=d.elev&&d.elev.length>3,lo=hasE?Math.min(...d.elev):0,drop=hasE?Math.max(...d.elev)-lo:0;
 const low=drop>1?d.elev.filter(e=>e<=lo+.25*drop).length/d.elev.length:0,terr=1+.3*low*Math.min(drop/10,1);
-const water=c[3]*clamp((et-rain-1200)/2000,0,1),loss=h=>Math.min(85,(.4*(1-Math.exp(-h/60))+water)*100*terr);
+const water=c[3]*clamp((et-rain-1200)/2000,0,1);const srs=d.years.map(y=>y.sr).filter(v=>v!=null),srm=srs.length>=20?median(srs):null,dro=srm>0?d.years.filter(y=>y.sr!=null).map(y=>({y:y.y,v:Math.min(60,150*c[3]*Math.max(0,(srm-y.sr)/srm))})):[],dm=dro.length?mean(dro.map(x=>x.v)):0,loss=h=>Math.min(85,(.4*(1-Math.exp(-h/60))+water)*100*terr+dm);
 const rate=d.cmip?d.cmip.rates[o.crop]:null,base=clamp(level(cur+o.hz),0,366);
 const fast=clamp(Math.max(base,rate==null?base+Math.max(f.slope,0)*o.hz:level(cur)+Math.max(rate,0)*o.hz),0,366);
 const stress=clamp(Math.max(quant(ys.slice(-20),.9)+Math.max(f.slope,0)*o.hz,fast),0,366);
 const days={base,fast,stress},all={base:loss(base),fast:loss(fast),stress:loss(stress)},pct=all[o.sc],revenue=o.rev*o.ha*o.hz,lost=revenue*pct/100;
-return{lossFn:loss,pct,all,days:days[o.sc],dayz:days,hist:mean(ys.slice(-15)),et,rain,low,drop,hasE,revenue,lost,net:revenue-lost,rating:pct<12?'A':pct<22?'B':pct<35?'C':'D',o,ser,f,mk:m,cur,rate,cmipUsed:rate!=null}}
+return{lossFn:loss,dro,dm,srm,pct,all,days:days[o.sc],dayz:days,hist:mean(ys.slice(-15)),et,rain,low,drop,hasE,revenue,lost,net:revenue-lost,rating:pct<12?'A':pct<22?'B':pct<35?'C':'D',o,ser,f,mk:m,cur,rate,cmipUsed:rate!=null}}
 // numbers shared by the dashboard preview and the report
 function repData(d,r,o){const c=r.cur,list=[['short',1],['short',3],['mid',Math.max(1,2030-c)],['mid',10],['long',Math.max(1,2050-c)]],seen={},hz=[];
 list.forEach(([k,h])=>{if(seen[h])return;seen[h]=1;const x=model(d,{...o,hz:h});hz.push({k,h,yr:c+h,days:x.dayz,all:x.all,pct:x.pct,lost:x.revenue*x.pct/100})});hz.sort((a,b)=>a.h-b.h);
-const yl=r.ser.map(s=>r.lossFn(s.h)),n=yl.length,aal=mean(yl);let s=12345;const rnd=()=>(s=(s*1664525+1013904223)%4294967296)/4294967296,bs=[];
+const dmap={};(r.dro||[]).forEach(x=>dmap[x.y]=x.v-r.dm);const yl=r.ser.map(s=>Math.min(85,Math.max(0,r.lossFn(s.h)+(dmap[s.y]||0)))),n=yl.length,aal=mean(yl);let s=12345;const rnd=()=>(s=(s*1664525+1013904223)%4294967296)/4294967296,bs=[];
 for(let b=0;b<1000;b++){let m=0;for(let i=0;i<n;i++)m+=yl[Math.floor(rnd()*n)];bs.push(m/n)}
 return{hz,yl,n,aal,ci:[quant(bs,.05),quant(bs,.95)],p10:quant(yl,.9),p50:n>=50?quant(yl,.98):null,mx:Math.max(...yl),annRev:o.rev*o.ha,curve:[0,10,20,40,60,90,120,150,200,250].map(h=>[h,r.lossFn(h)])}}
 // Critic agents: [agent, level, english, russian]
@@ -76,7 +76,7 @@ add('Physics',r.et>500&&r.et<4000&&r.rain>=0&&r.days>=0&&r.days<=366,'Evaporatio
 add('Scenarios',r.all.base<=r.all.fast&&r.all.fast<=r.all.stress,'Baseline ≤ accelerated ≤ stress','Базовый ≤ ускоренный ≤ стресс');
 add('Money',Math.abs(r.revenue-r.lost-r.net)<1&&r.lost>=0&&r.lost<=r.revenue,'Revenue − loss = adjusted revenue','Выручка − ущерб = итог');
 const a=d.adj;add('Resolution',false,a?(a.dT?'Climate grid cell is about 50 km. Temperature adjusted by '+(a.dT>0?'+':'')+a.dT.toFixed(1)+' °C for the plot being '+Math.abs(a.dz).toFixed(0)+' m '+(a.dz>0?'higher':'lower')+' than the cell average. Wind, shade and irrigation are not captured':'Climate grid cell is about 50 km. Plot height is within 30 m of the cell average, no adjustment. Wind, shade and irrigation are not captured'):'Climate grid cell is about 50 km: local microclimate is not captured; height adjustment unavailable',a?(a.dT?'Ячейка климатической сетки около 50 км. Температура скорректирована на '+(a.dT>0?'+':'')+a.dT.toFixed(1)+' °C: участок на '+Math.abs(a.dz).toFixed(0)+' м '+(a.dz>0?'выше':'ниже')+' среднего по ячейке. Ветер, тень и орошение не учтены':'Ячейка климатической сетки около 50 км. Высота участка в пределах 30 м от среднего по ячейке, поправка не нужна. Ветер, тень и орошение не учтены'):'Ячейка климатической сетки около 50 км: местный микроклимат не учтён; поправка на высоту недоступна','warn');
-add('Accuracy',false,'Not validated against loss records. Test on FAOSTAT wheat yields 1982–2023 (10 MENA countries): the annual hot-day count the model uses does not explain yield swings (r −0.3…+0.2); Oct–Mar rainfall does in rainfed North Africa (r 0.46–0.72). Rain variability is not in the loss yet','Не проверена на реальных убытках. Тест на урожайности пшеницы FAOSTAT 1982–2023 (10 стран MENA): число жарких дней в году, на котором строится модель, колебания урожая не объясняет (r −0,3…+0,2); осадки окт–март объясняют в богарной Северной Африке (r 0,46–0,72). Изменчивость осадков в потерях пока не учтена','warn');
+add('Accuracy',false,'Not validated against loss records. Test on FAOSTAT wheat yields 1982–2023 (10 MENA countries): the annual hot-day count the model uses does not explain yield swings (r −0.3…+0.2); Oct–Mar rainfall does in rainfed North Africa (r 0.46–0.72). A drought term from Oct–Mar rain (assumed strength, not calibrated) is now in the loss','Не проверена на реальных убытках. Тест на урожайности пшеницы FAOSTAT 1982–2023 (10 стран MENA): число жарких дней в году, на котором строится модель, колебания урожая не объясняет (r −0,3…+0,2); осадки окт–март объясняют в богарной Северной Африке (r 0,46–0,72). Засуха по осадкам окт–март добавлена в потери (сила допущена, не калибрована)','warn');
 return R}
 const BB_DEFAULT=[-18,8,64,42];
 if(typeof module!=='undefined')module.exports={repData,lapse,CROPG,CROPS,mean,median,sen,mk,ra,harg,doyOf,parsePower,parseDaily,cmipRates,area,inPoly,parseCoords,arcgisUrl,ringsOf,osmRings,demoData,model,critics,ncdf,quant};
