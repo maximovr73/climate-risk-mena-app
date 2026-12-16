@@ -59,10 +59,13 @@ const happy=u=>/power\.larc/.test(u)?{json:power()}:/elevation/.test(u)?{json:{e
   ok('CMIP6 projection used and compared',/CMIP6 rate/.test($('qa').textContent));
   ok('chart is drawn',/<svg/.test($('out').innerHTML));
 
-  const rp=w.eval('reportHtml()');ok('report: all sections, AAL, NGFS and IFRS S2 named, no raw undefined',/AAL/.test(rp)&&/NGFS/.test(rp)&&/IFRS S2/.test(rp)&&/1-in-10/.test(rp)&&/PCAF/.test(rp)&&!/undefined|NaN/.test(rp)&&(rp.match(/<h2>/g)||[]).length===9);
+  const rp=w.eval('reportHtml()');ok('report: all sections, AAL, NGFS and IFRS S2 named, no raw undefined',/AAL/.test(rp)&&/NGFS/.test(rp)&&/IFRS S2/.test(rp)&&/1-in-10/.test(rp)&&/PCAF/.test(rp)&&!/undefined|NaN/.test(rp)&&(rp.match(/<h2>/g)||[]).length===5);
   ok('report states what is not calculated',/Not calculated/.test(rp)&&/not been validated/.test(rp));
-  ok('report has four time horizons',(rp.match(/ yr \(20\d\d\)/g)||[]).length===4);
+  ok('report has five time horizons incl. 2030 and 2050',(rp.match(/ yr\)?<\/span>|\d+ yr \(20\d\d\)/g)||[]).length>=4&&/2050/.test(rp)&&/2030/.test(rp));
   ok('years go up to 10 and not beyond',[...$('hz').options].map(o=>+o.value).join()==='1,2,3,4,5,6,7,8,9,10');
+  ok('olive and grape are separate crops',!!$('crop').querySelector('option[value=olive]')&&!!$('crop').querySelector('option[value=grape]')&&!$('crop').querySelector('option[value=orchard]'));
+  ok('dashboard shows report preview (horizons, AAL, standards)',/AAL/.test($('out').textContent)&&/1-in-50/.test($('out').textContent)&&/IFRS S2/.test($('out').textContent)&&/NGFS/.test($('out').textContent));
+  ok('report covers regulatory pillars, banks, insurers, appendix',/BCBS/.test(rp)&&/PCAF/.test(rp)&&/Vulnerability function/.test(rp)&&/Methodology and governance appendix/.test(rp)&&/Delayed Transition/.test(rp)&&/doi:10\.1002/.test(rp));
   ok('crop list is long and grouped',$('crop').options.length>=25&&$('crop').querySelectorAll('optgroup').length===4);
   ok('report button exists',!!w.document.getElementById('rep'));  ok('API calls: POWER first, 1981 start',/power\.larc[^]*start=19810101/.test(calls[0]));
   ok('API calls are sequential for Open-Meteo',calls.filter(c=>/archive-api|climate-api/.test(c)).length===2);

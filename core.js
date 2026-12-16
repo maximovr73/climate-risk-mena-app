@@ -3,7 +3,7 @@ const CROPG={cer:['Cereals and legumes','Зерновые и бобовые'],ve
 // [English, Russian, hot-day threshold °C (assumption), water sensitivity, default revenue $/ha a year (editable), group]
 const CROPS={wheat:['Wheat','Пшеница',34,.24,1800,'cer'],barley:['Barley','Ячмень',35,.18,1500,'cer'],rice:['Rice','Рис',37,.30,2200,'cer'],maize:['Forage maize','Кукуруза на корм',38,.25,2500,'cer'],sorghum:['Sorghum','Сорго',40,.15,1200,'cer'],chickpea:['Chickpea','Нут',35,.16,1400,'cer'],lentil:['Lentil','Чечевица',34,.16,1500,'cer'],faba:['Faba bean','Бобы фава',33,.20,2000,'cer'],
 veg:['Greenhouse vegetables','Тепличные овощи',40,.18,45000,'veg'],tomato:['Tomato (open field)','Томаты (открытый грунт)',36,.22,12000,'veg'],potato:['Potato','Картофель',32,.24,9000,'veg'],onion:['Onion','Лук',36,.22,8000,'veg'],strawberry:['Strawberry','Клубника',34,.22,30000,'veg'],
-palm:['Date palm','Финиковая пальма',46,.14,14000,'tree'],orchard:['Olives / grapes','Оливы / виноград',42,.17,7000,'tree'],citrus:['Citrus','Цитрусовые',40,.20,9000,'tree'],almond:['Almond','Миндаль',40,.17,5000,'tree'],pistachio:['Pistachio','Фисташки',44,.14,8000,'tree'],pomegranate:['Pomegranate','Гранат',44,.14,8000,'tree'],mango:['Mango','Манго',44,.20,9000,'tree'],banana:['Banana','Бананы',38,.26,12000,'tree'],
+palm:['Date palm','Финиковая пальма',46,.14,14000,'tree'],olive:['Olive','Олива',42,.14,5000,'tree'],grape:['Grape','Виноград',38,.18,9000,'tree'],citrus:['Citrus','Цитрусовые',40,.20,9000,'tree'],almond:['Almond','Миндаль',40,.17,5000,'tree'],pistachio:['Pistachio','Фисташки',44,.14,8000,'tree'],pomegranate:['Pomegranate','Гранат',44,.14,8000,'tree'],mango:['Mango','Манго',44,.20,9000,'tree'],banana:['Banana','Бананы',38,.26,12000,'tree'],
 alfalfa:['Alfalfa','Люцерна',38,.27,3000,'ind'],cotton:['Cotton','Хлопок',38,.24,1800,'ind'],sugarcane:['Sugarcane','Сахарный тростник',40,.28,3500,'ind'],beet:['Sugar beet','Сахарная свёкла',32,.24,3000,'ind'],sunflower:['Sunflower','Подсолнечник',36,.18,1200,'ind'],sesame:['Sesame','Кунжут',40,.15,1200,'ind']};
 const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):NaN};
@@ -48,6 +48,12 @@ const fast=clamp(Math.max(base,rate==null?base+Math.max(f.slope,0)*o.hz:level(cu
 const stress=clamp(Math.max(quant(ys.slice(-20),.9)+Math.max(f.slope,0)*o.hz,fast),0,366);
 const days={base,fast,stress},all={base:loss(base),fast:loss(fast),stress:loss(stress)},pct=all[o.sc],revenue=o.rev*o.ha*o.hz,lost=revenue*pct/100;
 return{lossFn:loss,pct,all,days:days[o.sc],dayz:days,hist:mean(ys.slice(-15)),et,rain,low,drop,hasE,revenue,lost,net:revenue-lost,rating:pct<12?'A':pct<22?'B':pct<35?'C':'D',o,ser,f,mk:m,cur,rate,cmipUsed:rate!=null}}
+// numbers shared by the dashboard preview and the report
+function repData(d,r,o){const c=r.cur,list=[['short',1],['short',3],['mid',Math.max(1,2030-c)],['mid',10],['long',Math.max(1,2050-c)]],seen={},hz=[];
+list.forEach(([k,h])=>{if(seen[h])return;seen[h]=1;const x=model(d,{...o,hz:h});hz.push({k,h,yr:c+h,days:x.dayz,all:x.all,pct:x.pct,lost:x.revenue*x.pct/100})});hz.sort((a,b)=>a.h-b.h);
+const yl=r.ser.map(s=>r.lossFn(s.h)),n=yl.length,aal=mean(yl);let s=12345;const rnd=()=>(s=(s*1664525+1013904223)%4294967296)/4294967296,bs=[];
+for(let b=0;b<1000;b++){let m=0;for(let i=0;i<n;i++)m+=yl[Math.floor(rnd()*n)];bs.push(m/n)}
+return{hz,yl,n,aal,ci:[quant(bs,.05),quant(bs,.95)],p10:quant(yl,.9),p50:n>=50?quant(yl,.98):null,mx:Math.max(...yl),annRev:o.rev*o.ha,curve:[0,10,20,40,60,90,120,150,200,250].map(h=>[h,r.lossFn(h)])}}
 // Critic agents: [agent, level, english, russian]
 function critics(d,r,p,yrNow){const o=r.o,R=[],add=(a,ok,en,ru,l='fail')=>R.push([a,ok?'ok':l,en,ru]),n=r.ser.length,last=d.years[d.years.length-1].y;yrNow=yrNow||new Date().getFullYear();
 add('Source',!d.demo,d.demo?'Synthetic demo climate. Not for decisions.':'NASA POWER daily data, '+d.years.length+' years ('+d.years[0].y+'–'+last+')',d.demo?'Синтетический демо-климат. Не для решений.':'Ежедневные данные NASA POWER, лет: '+d.years.length+' ('+d.years[0].y+'–'+last+')','warn');
@@ -73,4 +79,4 @@ const a=d.adj;add('Resolution',false,a?(a.dT?'Climate grid cell is about 50 km. 
 add('Accuracy',false,'Model is not yet validated against real loss records','Модель ещё не проверена на реальных убытках','warn');
 return R}
 const BB_DEFAULT=[-18,8,64,42];
-if(typeof module!=='undefined')module.exports={lapse,CROPG,CROPS,mean,median,sen,mk,ra,harg,doyOf,parsePower,parseDaily,cmipRates,area,inPoly,parseCoords,arcgisUrl,ringsOf,osmRings,demoData,model,critics,ncdf,quant};
+if(typeof module!=='undefined')module.exports={repData,lapse,CROPG,CROPS,mean,median,sen,mk,ra,harg,doyOf,parsePower,parseDaily,cmipRates,area,inPoly,parseCoords,arcgisUrl,ringsOf,osmRings,demoData,model,critics,ncdf,quant};
