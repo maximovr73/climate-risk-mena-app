@@ -68,7 +68,7 @@ const happy=u=>/power\.larc/.test(u)?{json:power()}:/elevation/.test(u)?{json:{e
   $('q').value='RE/183';$('find').click();await wait(200);ok('preset: ambiguous number offers a choice by district',w.document.querySelectorAll('.hit').length===2&&/Stellenbosch/.test(w.document.querySelector('.hit').textContent));
   w.document.querySelector('.hit').click();await wait(50);ok('preset: picking a district selects the plot',/Plot selected: RE\/183/.test($('out').textContent));
   w.eval('map.setView([25.6,51.4],13)');$('near').click();await wait(300);ok('nearby fields fall back across Overpass mirrors',/1 fields found/.test($('msg').textContent));
-  $('lang').click();ok('Russian switch',/Найдите/.test(w.document.body.textContent));
+  $('lang').click();ok('Russian switch',/Оценить риск/.test(w.document.body.textContent)&&/Культура/.test(w.document.body.textContent));
  });
  let e2=await session(u=>/power\.larc/.test(u)?{status:500,json:{}}:happy(u),async(w,$)=>{
   $('q').value='25.2, 55.4';$('find').click();await wait(50);$('run').click();await wait(300);
