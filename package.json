@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"test":"node test.js && node maptest.js index.html"},"devDependencies":{"jsdom":"24.1.0","leaflet":"1.9.4"}}
