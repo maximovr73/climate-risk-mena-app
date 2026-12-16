@@ -95,5 +95,5 @@ const happy=u=>/power\.larc/.test(u)?{json:power()}:/elevation/.test(u)?{json:{e
  });
  ok('no script errors',!(e1.concat(e2,e3,e4)).length);
 {const C=require('./core.js');const mk=dry=>{const P={T2M_MAX:{},T2M_MIN:{},PRECTOTCORR:{}};for(let y=1981;y<=2023;y++)for(let m=1;m<=12;m++)for(let d=1;d<=28;d++){const k=''+y+String(m).padStart(2,'0')+String(d).padStart(2,'0');P.T2M_MAX[k]=30;P.T2M_MIN[k]=15;P.PRECTOTCORR[k]=(m>=10||m<=3)?(dry&&y%5==0?.5:2):.1}return Object.assign(C.parsePower({properties:{parameter:P}},33),{cmip:null,ext:[],notes:{}})};const o={crop:'wheat',ha:100,rev:1800,hz:5,sc:'base'};const a=mk(true),b=mk(false),ra=C.model(a,o),rb=C.model(b,o);
-ok('drought term: dry seasons add loss, steady rain adds none',ra.dm>0&&rb.dm===0&&ra.pct>rb.pct);ok('drought years widen the 1-in-10 loss',C.repData(a,ra,o).p10>C.repData(b,rb,o).p10);}
+ok('drought term: dry seasons add loss, steady rain adds none',ra.dm>0&&rb.dm===0&&ra.pct>rb.pct);const ri=C.model(a,{...o,irr:true});ok('irrigated plot: no rain-drought term',ri.dm===0&&ri.pct<ra.pct);ok('drought years widen the 1-in-10 loss',C.repData(a,ra,o).p10>C.repData(b,rb,o).p10);}
  T.forEach(x=>console.log(x[1]?'PASS':'FAIL',x[0]));const p=T.filter(x=>x[1]).length;console.log(p+'/'+T.length,(e1.concat(e2,e3,e4)).join(';'));process.exit(p===T.length?0:1)})();

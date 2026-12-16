@@ -42,7 +42,7 @@ const ser=(d.ext||[]).map(e=>({y:e.y,h:e.t.filter(v=>v+(d.extBias||0)>=c[2]).len
 const xs=ser.map(s=>s.y),ys=ser.map(s=>s.h),f=sen(ys,xs),m=mk(ys),level=yr=>Math.max(0,f.icpt+f.slope*yr);
 const et=mean(d.years.map(y=>y.et)),rain=mean(d.years.map(y=>y.rain)),hasE=d.elev&&d.elev.length>3,lo=hasE?Math.min(...d.elev):0,drop=hasE?Math.max(...d.elev)-lo:0;
 const low=drop>1?d.elev.filter(e=>e<=lo+.25*drop).length/d.elev.length:0,terr=1+.3*low*Math.min(drop/10,1);
-const water=c[3]*clamp((et-rain-1200)/2000,0,1);const srs=d.years.map(y=>y.sr).filter(v=>v!=null),srm=srs.length>=20?median(srs):null,dro=srm>0?d.years.filter(y=>y.sr!=null).map(y=>({y:y.y,v:Math.min(60,150*c[3]*Math.max(0,(srm-y.sr)/srm))})):[],dm=dro.length?mean(dro.map(x=>x.v)):0,loss=h=>Math.min(85,(.4*(1-Math.exp(-h/60))+water)*100*terr+dm);
+const water=c[3]*clamp((et-rain-1200)/2000,0,1);const srs=d.years.map(y=>y.sr).filter(v=>v!=null),srm=srs.length>=20?median(srs):null,dro=srm>0&&!o.irr?d.years.filter(y=>y.sr!=null).map(y=>({y:y.y,v:Math.min(60,150*c[3]*Math.max(0,(srm-y.sr)/srm))})):[],dm=dro.length?mean(dro.map(x=>x.v)):0,loss=h=>Math.min(85,(.4*(1-Math.exp(-h/60))+water)*100*terr+dm);
 const rate=d.cmip?d.cmip.rates[o.crop]:null,base=clamp(level(cur+o.hz),0,366);
 const fast=clamp(Math.max(base,rate==null?base+Math.max(f.slope,0)*o.hz:level(cur)+Math.max(rate,0)*o.hz),0,366);
 const stress=clamp(Math.max(quant(ys.slice(-20),.9)+Math.max(f.slope,0)*o.hz,fast),0,366);
