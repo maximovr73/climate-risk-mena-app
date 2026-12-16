@@ -26,3 +26,5 @@ Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 
 ## Build
 Sources: `body.html`, `style.css`, `data.js`, `core.js`, `ui.js`. `python3 build.py` assembles `index.html` (do not edit it by hand). Then `npm test`.
+
+v2.9 adds a 'region-wide drought' row (driest Oct–Mar season in the record, its loss and the multiple of AAL) to the dashboard and report: plots in the same region lose together, so portfolio diversification inside a region does not remove it. Irrigated plots skip it.

@@ -53,7 +53,8 @@ function repData(d,r,o){const c=r.cur,list=[['short',1],['short',3],['mid',Math.
 list.forEach(([k,h])=>{if(seen[h])return;seen[h]=1;const x=model(d,{...o,hz:h});hz.push({k,h,yr:c+h,days:x.dayz,all:x.all,pct:x.pct,lost:x.revenue*x.pct/100})});hz.sort((a,b)=>a.h-b.h);
 const dmap={};(r.dro||[]).forEach(x=>dmap[x.y]=x.v-r.dm);const yl=r.ser.map(s=>Math.min(85,Math.max(0,r.lossFn(s.h)+(dmap[s.y]||0)))),n=yl.length,aal=mean(yl);let s=12345;const rnd=()=>(s=(s*1664525+1013904223)%4294967296)/4294967296,bs=[];
 for(let b=0;b<1000;b++){let m=0;for(let i=0;i<n;i++)m+=yl[Math.floor(rnd()*n)];bs.push(m/n)}
-return{hz,yl,n,aal,ci:[quant(bs,.05),quant(bs,.95)],p10:quant(yl,.9),p50:n>=50?quant(yl,.98):null,mx:Math.max(...yl),annRev:o.rev*o.ha,curve:[0,10,20,40,60,90,120,150,200,250].map(h=>[h,r.lossFn(h)])}}
+const di=(r.dro||[]).length?r.dro.reduce((b,x)=>x.v>b.v?x:b,{v:-1}):null,dry=di&&di.v>0?{y:di.y,pct:Math.min(85,Math.max(0,r.lossFn(r.ser.find(s=>s.y===di.y)?r.ser.find(s=>s.y===di.y).h:r.ser[r.ser.length-1].h)+(di.v-r.dm))),conc:null}:null;if(dry)dry.conc=aal>0?dry.pct/aal:null;
+return{hz,yl,n,aal,dry,ci:[quant(bs,.05),quant(bs,.95)],p10:quant(yl,.9),p50:n>=50?quant(yl,.98):null,mx:Math.max(...yl),annRev:o.rev*o.ha,curve:[0,10,20,40,60,90,120,150,200,250].map(h=>[h,r.lossFn(h)])}}
 // Critic agents: [agent, level, english, russian]
 function critics(d,r,p,yrNow){const o=r.o,R=[],add=(a,ok,en,ru,l='fail')=>R.push([a,ok?'ok':l,en,ru]),n=r.ser.length,last=d.years[d.years.length-1].y;yrNow=yrNow||new Date().getFullYear();
 add('Source',!d.demo,d.demo?'Synthetic demo climate. Not for decisions.':'NASA POWER daily data, '+d.years.length+' years ('+d.years[0].y+'–'+last+')',d.demo?'Синтетический демо-климат. Не для решений.':'Ежедневные данные NASA POWER, лет: '+d.years.length+' ('+d.years[0].y+'–'+last+')','warn');
