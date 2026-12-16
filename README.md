@@ -1,16 +1,24 @@
 # Climate Risk Intelligence (MENA)
-Heat and water stress screening for farm plots. One static file: `index.html`.
+Heat and water stress screening for farm plots. A static page: `index.html` (everything else is tests).
 
-## Live data (loaded by the browser, no keys)
-- Open-Meteo Historical API (ERA5), 30 years
-- Open-Meteo Elevation API (Copernicus DEM)
-- Esri World Imagery tiles
-- NASA Blue Marble and Natural Earth coastline (embedded overview)
+## Data sources (loaded by the browser, no keys)
+| What | Source | Notes |
+|---|---|---|
+| Climate history 1981–last year, daily | NASA POWER (public domain) | main source, grid cell about 50 km |
+| History 1975–1980 + cross-check | Open-Meteo ERA5 archive | optional, may be rate-limited; free tier is non-commercial |
+| Projection to 2050 | Open-Meteo Climate API, CMIP6 model MRI_AGCM3_2_S | optional, one high-resolution model, not an ensemble |
+| Elevation | Open-Meteo elevation | optional |
+| Place search | OpenStreetMap Nominatim | |
+| Nearby fields | OpenStreetMap via Overpass mirrors | incomplete, public servers are often busy |
+| Imagery | Esri World Imagery, NASA Blue Marble | |
+| Plot numbers | your own ArcGIS layer, or imported GeoJSON | no open cadastre API for the whole region exists |
 
-Check the Open-Meteo and Esri terms before commercial use. The model is not validated against loss records.
+ET0 is computed with FAO Hargreaves-Samani from POWER temperatures. Forecast = Theil-Sen trend of hot days (Mann-Kendall significance), plus CMIP6 when available.
+
+Check the Open-Meteo, Esri, NASA and OSM terms before commercial use. The model is not validated against loss records.
 
 ## Publish
 Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 
 ## Test
-`npm install && npm test`
+`npm install && npm test` (unit tests, end-to-end page tests with a mocked network, map layer test).

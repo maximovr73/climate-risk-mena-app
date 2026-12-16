@@ -1,0 +1,69 @@
+'use strict';
+const CROPS={palm:['Date palm','Финиковая пальма',46,.14,14000],veg:['Greenhouse vegetables','Тепличные овощи',40,.18,45000],wheat:['Wheat','Пшеница',34,.24,1800],orchard:['Olives / grapes','Оливы / виноград',42,.17,7000],maize:['Forage maize','Кукуруза на корм',38,.25,2500]};
+const mean=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:NaN,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const median=a=>{const s=[...a].sort((x,y)=>x-y),n=s.length;return n?(n%2?s[(n-1)/2]:(s[n/2-1]+s[n/2])/2):NaN};
+const quant=(a,q)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.ceil(q*(s.length-1))]};
+function ncdf(x){const a=Math.abs(x)/Math.SQRT2,t=1/(1+.3275911*a),y=1-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-.284496736)*t+.254829592)*t*Math.exp(-a*a);return .5*(1+(x<0?-y:y))}
+// Theil-Sen trend and Mann-Kendall significance
+function sen(ys,xs){const sl=[];for(let i=0;i<ys.length;i++)for(let j=i+1;j<ys.length;j++)if(xs[j]!==xs[i])sl.push((ys[j]-ys[i])/(xs[j]-xs[i]));const b=sl.length?median(sl):0;return{slope:b,icpt:median(ys.map((y,i)=>y-b*xs[i]))}}
+function mk(ys){const n=ys.length;let s=0;for(let i=0;i<n;i++)for(let j=i+1;j<n;j++)s+=Math.sign(ys[j]-ys[i]);const c={};ys.forEach(v=>c[v]=(c[v]||0)+1);let tie=0;for(const k in c){const q=c[k];tie+=q*(q-1)*(2*q+5)}
+const v=(n*(n-1)*(2*n+5)-tie)/18,z=s===0||v<=0?0:(s-Math.sign(s))/Math.sqrt(v);return{s,z,p:2*(1-ncdf(Math.abs(z)))}}
+// FAO-56 extraterrestrial radiation (mm/day) and Hargreaves-Samani ET0
+function ra(lat,doy){const f=lat*Math.PI/180,dr=1+.033*Math.cos(2*Math.PI/365*doy),de=.409*Math.sin(2*Math.PI/365*doy-1.39),ws=Math.acos(clamp(-Math.tan(f)*Math.tan(de),-1,1));return .408*(24*60/Math.PI)*.082*dr*(ws*Math.sin(f)*Math.sin(de)+Math.cos(f)*Math.cos(de)*Math.sin(ws))}
+function harg(tx,tn,lat,doy){return Math.max(0,.0023*ra(lat,doy)*((tx+tn)/2+17.8)*Math.sqrt(Math.max(tx-tn,0)))}
+const doyOf=(y,m,d)=>Math.round((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/864e5);
+function parsePower(j,lat){const P=j&&j.properties&&j.properties.parameter;if(!P||!P.T2M_MAX)throw new Error('NASA POWER: unexpected response');
+const Y={};let tot=0,miss=0;for(const d in P.T2M_MAX){tot++;const tx=P.T2M_MAX[d],tn=P.T2M_MIN[d],pr=P.PRECTOTCORR[d];if(![tx,tn,pr].every(v=>typeof v==='number'&&v>-990)){miss++;continue}
+const y=+d.slice(0,4),v=Y[y]||(Y[y]={y,t:[],et:0,rain:0});v.t.push(tx);v.et+=harg(tx,tn,lat,doyOf(y,+d.slice(4,6),+d.slice(6,8)));v.rain+=pr}
+const years=Object.values(Y).filter(v=>v.t.length>=330).sort((a,b)=>a.y-b.y);if(!years.length)throw new Error('NASA POWER: no complete years');return{years,missing:tot?miss/tot:1}}
+// Open-Meteo daily arrays -> [{y,t[]}] (complete years only)
+function parseDaily(j,key){const D=j&&j.daily;if(!D||!D.time)throw new Error('unexpected response');const k=Object.keys(D).find(x=>x.indexOf(key)===0);if(!k)throw new Error('no '+key);const Y={};D.time.forEach((d,i)=>{const v=D[k][i];if(typeof v!=='number')return;const y=+d.slice(0,4);(Y[y]||(Y[y]={y,t:[]})).t.push(v)});return Object.values(Y).filter(v=>v.t.length>=330).sort((a,b)=>a.y-b.y)}
+// delta-method warming rate (hot days per year) from a climate-model daily series
+function cmipRates(years){const r={};for(const k in CROPS){const th=CROPS[k][2],h=y=>y.t.filter(v=>v>=th).length,a=years.filter(y=>y.y>=1991&&y.y<=2020).map(h),b=years.filter(y=>y.y>=2036&&y.y<=2050).map(h);if(a.length<20||b.length<10)throw new Error('model series too short');r[k]=(mean(b)-mean(a))/37.5}return r}
+function area(p){const k=Math.cos(mean(p.map(c=>c[1]))*Math.PI/180);let s=0;p.forEach((c,i)=>{const n=p[(i+1)%p.length];s+=(c[0]-p[0][0])*(n[1]-p[0][1])-(n[0]-p[0][0])*(c[1]-p[0][1])});return Math.abs(s)/2*111320*111132*k/1e4}
+function inPoly(x,y,r){let v=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>y)!=(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])v=!v}return v}
+function parseCoords(s){s=s.trim();let m=s.match(/^(-?\d+(?:\.\d+)?)[\s,;]+(-?\d+(?:\.\d+)?)$/);if(m)return ok(+m[1],+m[2]);
+const g=[...s.matchAll(/(\d+(?:\.\d+)?)\s*[°\s]\s*(?:(\d+(?:\.\d+)?)\s*['′]\s*)?(?:(\d+(?:\.\d+)?)\s*["″]\s*)?([NSEWnsew])/g)];if(g.length===2){const v=g.map(x=>({d:(+x[1]+(+x[2]||0)/60+(+x[3]||0)/3600)*(/[SWsw]/.test(x[4])?-1:1),h:x[4].toUpperCase()}));const la=v.find(x=>x.h=='N'||x.h=='S'),lo=v.find(x=>x.h=='E'||x.h=='W');if(la&&lo)return ok(la.d,lo.d)}return null;function ok(a,b){return Math.abs(a)<=90&&Math.abs(b)<=180?[a,b]:null}}
+function arcgisUrl(base,field,val){return base.replace(/\/+$/,'').replace(/\/query$/,'')+'/query?where='+encodeURIComponent(field+"='"+String(val).replace(/'/g,"''")+"'")+'&outFields=*&returnGeometry=true&outSR=4326&f=geojson'}
+function ringsOf(g){if(!g)return[];if(g.type=='Polygon')return[g.coordinates[0]];if(g.type=='MultiPolygon')return g.coordinates.map(p=>p[0]);return[]}
+function osmRings(j){return(j.elements||[]).filter(e=>e.geometry&&e.geometry.length>=4).map(e=>({id:e.id,tags:e.tags||{},ring:e.geometry.map(g=>[g.lon,g.lat])}))}
+function demoData(lat,lon){let r=Math.abs(Math.round(lat*1000+lon*7000))||1;const rnd=()=>(r=r*16807%2147483647)/2147483647,years=[],M=34.5-.4*Math.abs(lat-24),A=Math.max(6,9+.3*(lat-20));
+for(let i=0;i<45;i++){const t=[];for(let d=0;d<365;d++)t.push(M+A*Math.cos((d-200)/365*2*Math.PI)+(rnd()-.5)*8+.04*(i-22));years.push({y:1981+i,t,et:2100-25*(lat-24)+(rnd()-.5)*150,rain:Math.max(20,100+15*Math.max(0,lat-28)+(rnd()-.5)*60)})}
+return{demo:true,src:'synthetic',years,elev:Array.from({length:25},()=>10+rnd()*6),missing:0,pending:{},notes:{}}}
+function model(d,o){const c=CROPS[o.crop],cur=d.years[d.years.length-1].y,hot=y=>y.t.filter(v=>v>=c[2]).length;
+const ser=(d.ext||[]).map(e=>({y:e.y,h:e.t.filter(v=>v+(d.extBias||0)>=c[2]).length})).concat(d.years.map(y=>({y:y.y,h:hot(y)}))).sort((a,b)=>a.y-b.y);
+const xs=ser.map(s=>s.y),ys=ser.map(s=>s.h),f=sen(ys,xs),m=mk(ys),level=yr=>Math.max(0,f.icpt+f.slope*yr);
+const et=mean(d.years.map(y=>y.et)),rain=mean(d.years.map(y=>y.rain)),hasE=d.elev&&d.elev.length>3,lo=hasE?Math.min(...d.elev):0,drop=hasE?Math.max(...d.elev)-lo:0;
+const low=drop>1?d.elev.filter(e=>e<=lo+.25*drop).length/d.elev.length:0,terr=1+.3*low*Math.min(drop/10,1);
+const water=c[3]*clamp((et-rain-1200)/2000,0,1),loss=h=>Math.min(85,(.4*(1-Math.exp(-h/60))+water)*100*terr);
+const rate=d.cmip?d.cmip.rates[o.crop]:null,base=clamp(level(cur+o.hz),0,366);
+const fast=clamp(Math.max(base,rate==null?base+Math.max(f.slope,0)*o.hz:level(cur)+Math.max(rate,0)*o.hz),0,366);
+const stress=clamp(Math.max(quant(ys.slice(-20),.9)+Math.max(f.slope,0)*o.hz,fast),0,366);
+const days={base,fast,stress},all={base:loss(base),fast:loss(fast),stress:loss(stress)},pct=all[o.sc],revenue=o.rev*o.ha*o.hz,lost=revenue*pct/100;
+return{pct,all,days:days[o.sc],dayz:days,hist:mean(ys.slice(-15)),et,rain,low,drop,hasE,revenue,lost,net:revenue-lost,rating:pct<12?'A':pct<22?'B':pct<35?'C':'D',o,ser,f,mk:m,cur,rate,cmipUsed:rate!=null}}
+// Critic agents: [agent, level, english, russian]
+function critics(d,r,p,yrNow){const o=r.o,R=[],add=(a,ok,en,ru,l='fail')=>R.push([a,ok?'ok':l,en,ru]),n=r.ser.length,last=d.years[d.years.length-1].y;yrNow=yrNow||new Date().getFullYear();
+add('Source',!d.demo,d.demo?'Synthetic demo climate. Not for decisions.':'NASA POWER daily data, '+d.years.length+' years ('+d.years[0].y+'–'+last+')',d.demo?'Синтетический демо-климат. Не для решений.':'Ежедневные данные NASA POWER, лет: '+d.years.length+' ('+d.years[0].y+'–'+last+')','warn');
+add('History',n>=45,n+' years of history in the trend ('+r.ser[0].y+'–'+last+')','Лет истории в тренде: '+n+' ('+r.ser[0].y+'–'+last+')',n>=30?'warn':'fail');
+add('Freshness',last>=yrNow-1,'Latest full year is '+last,'Последний полный год: '+last,'warn');
+if(!d.demo){if(d.pending&&d.pending.ext)R.push(['ERA5 check','warn','Loading 1975–1980 and the ERA5 cross-check…','Загружаем 1975–1980 и сверку с ERA5…']);
+else if(d.ext)add('ERA5 check',Math.abs(d.bias)<2,'ERA5 matches NASA POWER within '+d.bias.toFixed(1)+' °C on 1981–1985; 1975–1980 added','ERA5 совпадает с NASA POWER в 1981–1985 (разница '+d.bias.toFixed(1)+' °C); 1975–1980 добавлены','warn');
+else R.push(['ERA5 check','warn','ERA5 unavailable ('+(d.notes.ext||'no answer')+'). History starts in 1981.','ERA5 недоступен ('+(d.notes.ext||'нет ответа')+'). История с 1981 года.'])}
+add('Completeness',d.missing<.05,Math.round(d.missing*1000)/10+'% of days missing','Пропущено дней: '+Math.round(d.missing*1000)/10+'%');
+add('Trend',r.mk.p<.05,'Hot-day trend is statistically significant (p='+r.mk.p.toFixed(3)+', '+(r.f.slope>=0?'+':'')+r.f.slope.toFixed(2)+' days a year)','Тренд жарких дней значим (p='+r.mk.p.toFixed(3)+', '+(r.f.slope>=0?'+':'')+r.f.slope.toFixed(2)+' дн. в год)','warn');
+if(!d.demo){if(d.pending&&d.pending.cmip)R.push(['Projection','warn','Loading the CMIP6 climate-model projection…','Загружаем проекцию климатических моделей CMIP6…']);
+else if(r.cmipUsed){const a=r.rate,b=r.f.slope,okc=Math.sign(a)==Math.sign(b)||Math.abs(a-b)<.15;add('Projection',okc&&(Math.abs(b)<.05||Math.abs(a/b)<3),'CMIP6 rate '+a.toFixed(2)+' and observed trend '+b.toFixed(2)+' days a year agree','CMIP6 ('+a.toFixed(2)+') и наблюдаемый тренд ('+b.toFixed(2)+' дн. в год) согласуются','warn')}
+else R.push(['Projection','warn','CMIP6 unavailable ('+(d.notes.cmip||'no answer')+'). Faster scenario uses twice the observed trend.','CMIP6 недоступен ('+(d.notes.cmip||'нет ответа')+'). Быстрый сценарий: удвоенный наблюдаемый тренд.'])}
+add('Geography',p.every(c=>c[0]>=BB[0]&&c[0]<=BB[2]&&c[1]>=BB[1]&&c[1]<=BB[3]),'Plot is inside the MENA window','Участок в пределах региона MENA');
+const mx=mean(p.map(c=>c[0])),my=mean(p.map(c=>c[1]));
+add('Land',LAND.some(g=>inPoly(mx,my,g)),'Centre is on land (coarse 1:50m coastline)','Центр на суше (грубая береговая линия 1:50 млн)','warn');
+add('Terrain',r.hasE,'Elevation data loaded','Данные о рельефе загружены','warn');
+add('Inputs',o.ha>=.1&&o.ha<=5000&&o.rev>0,'Area 0.1–5,000 ha and revenue above zero','Площадь 0,1–5000 га, выручка больше нуля');
+add('Physics',r.et>500&&r.et<4000&&r.rain>=0&&r.days>=0&&r.days<=366,'Evaporation, rain and hot days are plausible','Испаряемость, осадки и жаркие дни правдоподобны');
+add('Scenarios',r.all.base<=r.all.fast&&r.all.fast<=r.all.stress,'Baseline ≤ accelerated ≤ stress','Базовый ≤ ускоренный ≤ стресс');
+add('Money',Math.abs(r.revenue-r.lost-r.net)<1&&r.lost>=0&&r.lost<=r.revenue,'Revenue − loss = adjusted revenue','Выручка − ущерб = итог');
+add('Resolution',false,'Climate grid cell is about 50 km: local microclimate is not captured','Ячейка климатической сетки около 50 км: местный микроклимат не учтён','warn');
+add('Accuracy',false,'Model is not yet validated against real loss records','Модель ещё не проверена на реальных убытках','warn');
+return R}
+const BB_DEFAULT=[-18,8,64,42];
+if(typeof module!=='undefined')module.exports={CROPS,mean,median,sen,mk,ra,harg,doyOf,parsePower,parseDaily,cmipRates,area,inPoly,parseCoords,arcgisUrl,ringsOf,osmRings,demoData,model,critics,ncdf,quant};
