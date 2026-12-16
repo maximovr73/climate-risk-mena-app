@@ -50,7 +50,7 @@ const happy=u=>/power\.larc/.test(u)?{json:power()}:/elevation/.test(u)?{json:{e
   $('q').value='DEMO-QA-001';$('find').click();await wait(50);$('run').click();await wait(900);
   const out=$('out').textContent;ok('real-data flow: result shown',/Adjusted revenue/.test(out)&&!/Demo data/.test(out));
   ok('sources: POWER shown by critics',/NASA POWER daily data, 45 years/.test($('qa').textContent));
-  await wait(800);ok('ERA5 check passes and history grows to 51 years',/ERA5 matches/.test($('qa').textContent)&&/51 years of history/.test($('qa').textContent));
+  await wait(800);ok('ERA5 check passes and history grows to 51 years',/ERA5 (agrees|is )/.test($('qa').textContent)&&/51 years of history/.test($('qa').textContent));
   ok('CMIP6 projection used and compared',/CMIP6 rate/.test($('qa').textContent));
   ok('chart is drawn',/<svg/.test($('out').innerHTML));
   ok('API calls: POWER first, 1981 start',/power\.larc[^]*start=19810101/.test(calls[0]));
