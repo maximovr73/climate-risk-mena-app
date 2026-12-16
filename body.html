@@ -1,0 +1,22 @@
+<header><div><h1>Climate Risk Intelligence</h1><small data-en="What could heat and water stress cost this plot?" data-ru="Сколько жара и дефицит воды могут стоить этому участку?"></small></div><div class="hr"><div id="tests"></div><button id="lang">RU</button></div></header>
+<main><div class="col L">
+<section class="find"><div class="row"><input id="q" class="g" data-ph-en="1. Place, coordinates or plot number" data-ph-ru="1. Место, координаты или номер участка"><button id="find" class="p" data-en="Find" data-ru="Найти"></button><button id="draw" data-en="Draw" data-ru="Контур"></button><button id="near" data-en="Fields nearby" data-ru="Поля рядом"></button></div>
+<div id="hits"></div><div id="samples" class="row"></div><div id="msg" role="status" class="m"></div>
+<details><summary data-en="Plot numbers: connect a cadastre or import a registry" data-ru="Номера участков: подключить кадастр или загрузить реестр"></summary>
+<p class="m" data-en="No open national cadastre API exists for the whole region. Paste the address of an ArcGIS layer your country publishes, or import your own parcels." data-ru="Единой открытой кадастровой базы по региону нет. Вставьте адрес слоя ArcGIS вашей страны или загрузите свои участки."></p>
+<div class="row"><label><span data-en="Ready-made cadastre" data-ru="Готовый кадастр"></span><select id="cadpre"><option value="">—</option><option value="za-wc" data-en="South Africa — Western Cape (farms and farm portions, number like RE/183)" data-ru="ЮАР — Западный Кейп (фермы и их части, номер вида RE/183)"></option></select></label></div>
+<div class="row"><label><span data-en="Cadastre layer address (…/FeatureServer/0)" data-ru="Адрес кадастрового слоя (…/FeatureServer/0)"></span><input id="cadurl" type="url" placeholder="https://…/FeatureServer/0"></label><label><span data-en="Field with the plot number" data-ru="Поле с номером участка"></span><input id="cadfld" placeholder="PARCEL_NO"></label><button id="cadsave" data-en="Save" data-ru="Сохранить"></button></div>
+<div class="row"><label><span data-en="Import parcel registry (GeoJSON)" data-ru="Загрузить реестр участков (GeoJSON)"></span><input type="file" id="file" accept=".json,.geojson"></label></div></details></section>
+<section class="mapbox"><div id="map"></div></section>
+</div><div class="col R">
+<section class="inp"><div class="ig">
+<label><span data-en="Crop" data-ru="Культура"></span><select id="crop"></select></label>
+<label><span data-en="$/ha a year" data-ru="$/га в год"></span><input id="rev" type="number" min="0"></label>
+<label><span data-en="Point area, ha" data-ru="Точка, га"></span><input id="ha" type="number" value="10" min="0.1"></label>
+<label><span data-en="Years" data-ru="Лет"></span><select id="hz"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option></select></label>
+<label><span data-en="Scenario" data-ru="Сценарий"></span><select id="sc"></select></label>
+<label><span data-en="Water supply" data-ru="Водоснабжение"></span><select id="irr"><option value="0" data-en="Rainfed" data-ru="Богара (дождь)">Rainfed</option><option value="1" data-en="Irrigated" data-ru="Орошаемый">Irrigated</option></select></label>
+<button id="run" class="p" data-en="Assess risk" data-ru="Оценить риск"></button></div></section>
+<section id="out" class="dash" aria-live="polite"><span class="m" data-en="Pick a plot, then press Assess risk." data-ru="Выберите участок и нажмите «Оценить риск»."></span></section>
+<section id="qa" class="qa" hidden></section>
+</div></main>

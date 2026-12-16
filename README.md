@@ -15,10 +15,14 @@ Heat and water stress screening for farm plots. A static page: `index.html` (eve
 
 ET0 is computed with FAO Hargreaves-Samani from POWER temperatures. Forecast = Theil-Sen trend of hot days (Mann-Kendall significance), plus CMIP6 when available.
 
-Check the Open-Meteo, Esri, NASA and OSM terms before commercial use. The model is not validated against loss records.
+Check the Open-Meteo, Esri, NASA and OSM terms before commercial use. The model is not validated against loss records. A 1982–2023 check on FAOSTAT wheat yields (10 countries) found no link to annual hot days; Oct–Mar rainfall explains yields in rainfed North Africa (Spearman 0.46–0.72), so v2.5+ adds a drought term (wheat strength 36, observed 26–78). Irrigated plots skip it (v2.7).
 
 ## Publish
 Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 
 ## Test
 `npm install && npm test` (unit tests, end-to-end page tests with a mocked network, map layer test).
+
+
+## Build
+Sources: `body.html`, `style.css`, `data.js`, `core.js`, `ui.js`. `python3 build.py` assembles `index.html` (do not edit it by hand). Then `npm test`.
