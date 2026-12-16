@@ -28,3 +28,5 @@ Settings → Pages → Deploy from a branch → `main`, `/ (root)`.
 Sources: `body.html`, `style.css`, `data.js`, `core.js`, `ui.js`. `python3 build.py` assembles `index.html` (do not edit it by hand). Then `npm test`.
 
 v2.9 adds a 'region-wide drought' row (driest Oct–Mar season in the record, its loss and the multiple of AAL) to the dashboard and report: plots in the same region lose together, so portfolio diversification inside a region does not remove it. Irrigated plots skip it.
+
+v3.0: portfolio. The button "Add to portfolio" stores the assessed plot (its yearly loss series). The Portfolio block sums revenue-weighted losses over the years all plots share and shows AAL, 1-in-10, worst year and the region-wide drought year (the year with the largest revenue-weighted drought term). Plots in the same ~50 km climate cell share weather, so diversification is overstated for neighbours. The portfolio lives in the page only (cleared on reload).
