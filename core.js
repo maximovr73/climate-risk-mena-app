@@ -12,10 +12,12 @@ const v=(n*(n-1)*(2*n+5)-tie)/18,z=s===0||v<=0?0:(s-Math.sign(s))/Math.sqrt(v);r
 function ra(lat,doy){const f=lat*Math.PI/180,dr=1+.033*Math.cos(2*Math.PI/365*doy),de=.409*Math.sin(2*Math.PI/365*doy-1.39),ws=Math.acos(clamp(-Math.tan(f)*Math.tan(de),-1,1));return .408*(24*60/Math.PI)*.082*dr*(ws*Math.sin(f)*Math.sin(de)+Math.cos(f)*Math.cos(de)*Math.sin(ws))}
 function harg(tx,tn,lat,doy){return Math.max(0,.0023*ra(lat,doy)*((tx+tn)/2+17.8)*Math.sqrt(Math.max(tx-tn,0)))}
 const doyOf=(y,m,d)=>Math.round((Date.UTC(y,m-1,d)-Date.UTC(y,0,0))/864e5);
-function parsePower(j,lat){const P=j&&j.properties&&j.properties.parameter;if(!P||!P.T2M_MAX)throw new Error('NASA POWER: unexpected response');
-const Y={};let tot=0,miss=0;for(const d in P.T2M_MAX){tot++;const tx=P.T2M_MAX[d],tn=P.T2M_MIN[d],pr=P.PRECTOTCORR[d];if(![tx,tn,pr].every(v=>typeof v==='number'&&v>-990)){miss++;continue}
+function parsePower(j,lat,dT){dT=dT||0;const P=j&&j.properties&&j.properties.parameter;if(!P||!P.T2M_MAX)throw new Error('NASA POWER: unexpected response');
+const Y={};let tot=0,miss=0;for(const d in P.T2M_MAX){tot++;const tx0=P.T2M_MAX[d],tn0=P.T2M_MIN[d],pr=P.PRECTOTCORR[d];if(![tx0,tn0,pr].every(v=>typeof v==='number'&&v>-990)){miss++;continue}const tx=tx0+dT,tn=tn0+dT;
 const y=+d.slice(0,4),v=Y[y]||(Y[y]={y,t:[],et:0,rain:0});v.t.push(tx);v.et+=harg(tx,tn,lat,doyOf(y,+d.slice(4,6),+d.slice(6,8)));v.rain+=pr}
 const years=Object.values(Y).filter(v=>v.t.length>=330).sort((a,b)=>a.y-b.y);if(!years.length)throw new Error('NASA POWER: no complete years');return{years,missing:tot?miss/tot:1}}
+// height correction: plot vs mean height of the ~50 km grid cell (standard lapse 6.5 °C/km), only if the gap is 30 m or more, capped at ±4 °C
+function lapse(plot,cell){if(!plot||!cell||plot.length<1||cell.length<4)return null;const p=mean(plot),m=mean(cell),dz=p-m;if(!isFinite(dz))return null;const dT=Math.abs(dz)>=30?Math.max(-4,Math.min(4,-.0065*dz)):0;return{plot:p,cell:m,dz,dT}}
 // Open-Meteo daily arrays -> [{y,t[]}] (complete years only)
 function parseDaily(j,key){const D=j&&j.daily;if(!D||!D.time)throw new Error('unexpected response');const k=Object.keys(D).find(x=>x.indexOf(key)===0);if(!k)throw new Error('no '+key);const Y={};D.time.forEach((d,i)=>{const v=D[k][i];if(typeof v!=='number')return;const y=+d.slice(0,4);(Y[y]||(Y[y]={y,t:[]})).t.push(v)});return Object.values(Y).filter(v=>v.t.length>=330).sort((a,b)=>a.y-b.y)}
 // delta-method warming rate (hot days per year) from a climate-model daily series
@@ -62,8 +64,8 @@ add('Inputs',o.ha>=.1&&o.ha<=5000&&o.rev>0,'Area 0.1–5,000 ha and revenue abov
 add('Physics',r.et>500&&r.et<4000&&r.rain>=0&&r.days>=0&&r.days<=366,'Evaporation, rain and hot days are plausible','Испаряемость, осадки и жаркие дни правдоподобны');
 add('Scenarios',r.all.base<=r.all.fast&&r.all.fast<=r.all.stress,'Baseline ≤ accelerated ≤ stress','Базовый ≤ ускоренный ≤ стресс');
 add('Money',Math.abs(r.revenue-r.lost-r.net)<1&&r.lost>=0&&r.lost<=r.revenue,'Revenue − loss = adjusted revenue','Выручка − ущерб = итог');
-add('Resolution',false,'Climate grid cell is about 50 km: local microclimate is not captured','Ячейка климатической сетки около 50 км: местный микроклимат не учтён','warn');
+const a=d.adj;add('Resolution',false,a?(a.dT?'Climate grid cell is about 50 km. Temperature adjusted by '+(a.dT>0?'+':'')+a.dT.toFixed(1)+' °C for the plot being '+Math.abs(a.dz).toFixed(0)+' m '+(a.dz>0?'higher':'lower')+' than the cell average. Wind, shade and irrigation are not captured':'Climate grid cell is about 50 km. Plot height is within 30 m of the cell average, no adjustment. Wind, shade and irrigation are not captured'):'Climate grid cell is about 50 km: local microclimate is not captured; height adjustment unavailable',a?(a.dT?'Ячейка климатической сетки около 50 км. Температура скорректирована на '+(a.dT>0?'+':'')+a.dT.toFixed(1)+' °C: участок на '+Math.abs(a.dz).toFixed(0)+' м '+(a.dz>0?'выше':'ниже')+' среднего по ячейке. Ветер, тень и орошение не учтены':'Ячейка климатической сетки около 50 км. Высота участка в пределах 30 м от среднего по ячейке, поправка не нужна. Ветер, тень и орошение не учтены'):'Ячейка климатической сетки около 50 км: местный микроклимат не учтён; поправка на высоту недоступна','warn');
 add('Accuracy',false,'Model is not yet validated against real loss records','Модель ещё не проверена на реальных убытках','warn');
 return R}
 const BB_DEFAULT=[-18,8,64,42];
-if(typeof module!=='undefined')module.exports={CROPS,mean,median,sen,mk,ra,harg,doyOf,parsePower,parseDaily,cmipRates,area,inPoly,parseCoords,arcgisUrl,ringsOf,osmRings,demoData,model,critics,ncdf,quant};
+if(typeof module!=='undefined')module.exports={lapse,CROPS,mean,median,sen,mk,ra,harg,doyOf,parsePower,parseDaily,cmipRates,area,inPoly,parseCoords,arcgisUrl,ringsOf,osmRings,demoData,model,critics,ncdf,quant};
